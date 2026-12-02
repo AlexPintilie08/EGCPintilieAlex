@@ -3,6 +3,7 @@
 in vec3 vWorldPos;
 in vec3 vNormal;
 in vec3 vBase;
+in vec2 vUV;
 
 uniform vec3 uViewPos;
 uniform vec3 uAmbient;
@@ -132,7 +133,7 @@ void main()
     }
     else if (uSurface == 6)
     {
-        float ripple = 0.94 + 0.06 * sin(length(vWorldPos.xz) * 28.0);
+        float ripple = 0.94 + 0.06 * sin(length((vUV - vec2(0.5)) * 2.0) * 28.0);
         base *= ripple;
         shine = max(shine, 76.0);
     }

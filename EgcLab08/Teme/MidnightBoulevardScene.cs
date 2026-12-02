@@ -26,12 +26,16 @@ public sealed class MidnightBoulevardScene : Scene
     private Material _metal = null!, _polished = null!, _wood = null!, _water = null!, _foliage = null!;
     private Material _windowsLit = null!, _windowsDark = null!;
     private readonly Material[] _bulbMaterials = new Material[LampCount];
-    private readonly SceneObject[] _bulbs = new SceneObject[LampCount];
     private readonly Vector3[] _lampPositions = new Vector3[LampCount];
     private readonly Tween[] _lampTweens = new Tween[LampCount];
     private readonly float[] _lampDelays = new float[LampCount];
     private readonly bool[] _lampFadesStarted = new bool[LampCount];
     private readonly float[] _lampPhases = { 0.2f, 1.7f, 3.1f, 4.8f };
+    private static readonly Vector3 MoonDirection = new Vector3(0.30f, -0.18f, 0.88f).Normalized();
+    private static readonly Vector3 MoonColor = new(0.42f, 0.54f, 0.78f);
+    private static readonly Vector3 LampColor = new(1.0f, 0.68f, 0.36f);
+    private static readonly Vector3 FogColor = new(0.045f, 0.065f, 0.12f);
+    private static readonly Vector3 DefaultSpotDirection = new Vector3(0.0f, -0.2f, -1.0f).Normalized();
 
     private Tween _windowTween = null!;
     private Tween _spotTween = null!;
@@ -112,7 +116,7 @@ public sealed class MidnightBoulevardScene : Scene
 
         using Mesh cube = Shapes.Cube();
         using Mesh cylinder = Shapes.Cylinder(1.0f, 1.0f, 24);
-        using Mesh sphere = Shapes.Sphere(1.0f, 20, 12);
+        Mesh sphere = AddMesh(Shapes.Sphere(1.0f, 20, 12));
         using Mesh torus = Shapes.Torus(1.0f, 0.08f, 40, 10);
 
         MeshBuilder asphalt = new();
@@ -125,13 +129,12 @@ public sealed class MidnightBoulevardScene : Scene
         MeshBuilder litWindows = new();
         MeshBuilder darkWindows = new();
         MeshBuilder foliage = new();
-        MeshBuilder water = new();
         MeshBuilder paint = new();
 
         BuildStreet(asphalt, stone, paint);
         BuildBuildings(plaster, roofs, stone, metal, polished, wood, litWindows, darkWindows, sphere);
         BuildLampPosts(cube, cylinder, metal);
-        BuildFurniture(cube, cylinder, sphere, torus, stone, metal, polished, wood, foliage, water);
+        BuildFurniture(cube, cylinder, sphere, torus, stone, metal, polished, wood, foliage);
 
         AddGroup("asfalt si urme de ploaie", asphalt, _asphalt);
         AddGroup("trotuare si borduri", stone, _stone);
@@ -143,16 +146,22 @@ public sealed class MidnightBoulevardScene : Scene
         AddGroup("ferestre aprinse", litWindows, _windowsLit);
         AddGroup("ferestre stinse", darkWindows, _windowsDark);
         AddGroup("vegetatie", foliage, _foliage);
-        AddGroup("fantana si apa", water, _water);
         AddGroup("marcaje stradale", paint, _stone);
+
+        Mesh waterDisk = AddMesh(Shapes.Cylinder(1.0f, 1.0f, 24));
+        SceneObject fountainWater = AddObject("apa fantanii", waterDisk, _water);
+        fountainWater.Transform.Position = new Vector3(0, 0.425f, -11.5f);
+        // Pastrez scalarea neuniforma in model pentru matricea normalelor.
+        fountainWater.Transform.Scale = new Vector3(1.15f, 0.035f, 1.15f);
+        fountainWater.Tint = new Color4(0.10f, 0.30f, 0.48f, 1.0f);
 
         for (int i = 0; i < LampCount; i++)
         {
-            _bulbs[i] = AddObject($"bec felinar {i + 1}", sphere, _bulbMaterials[i]);
-            _bulbs[i].Transform.Position = _lampPositions[i];
-            _bulbs[i].Transform.Scale = new Vector3(0.13f);
-            _bulbs[i].Tint = new Color4(1.0f, 0.73f, 0.42f, 1.0f);
-            _bulbs[i].ShowNormals = false;
+            SceneObject bulb = AddObject($"bec felinar {i + 1}", sphere, _bulbMaterials[i]);
+            bulb.Transform.Position = _lampPositions[i];
+            bulb.Transform.Scale = new Vector3(0.13f);
+            bulb.Tint = new Color4(1.0f, 0.73f, 0.42f, 1.0f);
+            bulb.ShowNormals = false;
         }
     }
 
@@ -177,8 +186,8 @@ public sealed class MidnightBoulevardScene : Scene
         asphalt.AddBox(new Vector3(0, -0.18f, -2.5f), new Vector3(10.4f, 0.34f, 36.0f), road);
         for (int side = -1; side <= 1; side += 2)
         {
-            stone.AddBox(new Vector3(side * 6.05f, 0.02f, -2.5f), new Vector3(1.7f, 0.42f, 36.0f), paving);
-            stone.AddBox(new Vector3(side * 5.18f, -0.01f, -2.5f), new Vector3(0.22f, 0.48f, 36.0f), new Color4(0.55f, 0.56f, 0.60f, 1.0f));
+            stone.AddBox(new Vector3(side * 6.15f, 0.02f, -2.5f), new Vector3(1.46f, 0.42f, 36.0f), paving);
+            stone.AddBox(new Vector3(side * 5.31f, 0.02f, -2.5f), new Vector3(0.22f, 0.42f, 36.0f), new Color4(0.55f, 0.56f, 0.60f, 1.0f));
         }
 
         for (int z = 12; z >= -18; z -= 4)
@@ -261,10 +270,10 @@ public sealed class MidnightBoulevardScene : Scene
 
     private void AddWindow(MeshBuilder glass, MeshBuilder frame, int side, float faceX, float y, float z, Color4 tint)
     {
-        float x = faceX - side * 0.12f;
+        float x = faceX - side * 0.04f;
         glass.AddBox(new Vector3(x, y, z), new Vector3(0.08f, 1.25f, 0.90f), tint);
         Color4 trim = new(0.53f, 0.46f, 0.38f, 1.0f);
-        float railX = faceX - side * 0.20f;
+        float railX = faceX - side * 0.12f;
         frame.AddBox(new Vector3(railX, y, z - 0.49f), new Vector3(0.12f, 1.42f, 0.075f), trim);
         frame.AddBox(new Vector3(railX, y, z + 0.49f), new Vector3(0.12f, 1.42f, 0.075f), trim);
         frame.AddBox(new Vector3(railX, y - 0.68f, z), new Vector3(0.18f, 0.08f, 1.08f), trim);
@@ -276,12 +285,13 @@ public sealed class MidnightBoulevardScene : Scene
     private void AddDoor(MeshBuilder wood, MeshBuilder stone, MeshBuilder polished, Mesh knob,
                          int side, float faceX, float y, float z)
     {
-        float x = faceX - side * 0.15f;
-        wood.AddBox(new Vector3(x, y - 0.10f, z), new Vector3(0.12f, 2.0f, 1.12f), new Color4(0.25f, 0.16f, 0.12f, 1));
-        wood.AddBox(new Vector3(x - side * 0.08f, y - 0.1f, z - 0.28f), new Vector3(0.06f, 1.25f, 0.35f), new Color4(0.38f, 0.23f, 0.15f, 1));
-        wood.AddBox(new Vector3(x - side * 0.08f, y - 0.1f, z + 0.28f), new Vector3(0.06f, 1.25f, 0.35f), new Color4(0.38f, 0.23f, 0.15f, 1));
-        stone.AddBox(new Vector3(x - side * 0.12f, y + 0.98f, z), new Vector3(0.20f, 0.16f, 1.38f), new Color4(0.60f, 0.51f, 0.41f, 1));
-        polished.AddMesh(knob, Matrix4.CreateScale(0.045f) * Matrix4.CreateTranslation(x - side * 0.12f, y - 0.1f, z + 0.36f), new Color4(0.78f, 0.55f, 0.22f, 1));
+        float x = faceX - side * 0.06f;
+        float doorY = y - 0.82f;
+        wood.AddBox(new Vector3(x, doorY, z), new Vector3(0.12f, 2.0f, 1.12f), new Color4(0.25f, 0.16f, 0.12f, 1));
+        wood.AddBox(new Vector3(x - side * 0.08f, doorY, z - 0.28f), new Vector3(0.06f, 1.25f, 0.35f), new Color4(0.38f, 0.23f, 0.15f, 1));
+        wood.AddBox(new Vector3(x - side * 0.08f, doorY, z + 0.28f), new Vector3(0.06f, 1.25f, 0.35f), new Color4(0.38f, 0.23f, 0.15f, 1));
+        stone.AddBox(new Vector3(x - side * 0.12f, doorY + 1.08f, z), new Vector3(0.20f, 0.16f, 1.38f), new Color4(0.60f, 0.51f, 0.41f, 1));
+        polished.AddMesh(knob, Matrix4.CreateScale(0.045f) * Matrix4.CreateTranslation(x - side * 0.12f, doorY, z + 0.36f), new Color4(0.78f, 0.55f, 0.22f, 1));
     }
 
     private void BuildLampPosts(Mesh cube, Mesh cylinder, MeshBuilder metal)
@@ -307,11 +317,10 @@ public sealed class MidnightBoulevardScene : Scene
 
     private void BuildFurniture(Mesh cube, Mesh cylinder, Mesh sphere, Mesh torus,
                                 MeshBuilder stone, MeshBuilder metal, MeshBuilder polished, MeshBuilder wood,
-                                MeshBuilder foliage, MeshBuilder water)
+                                MeshBuilder foliage)
     {
         // Fantana centrala: soclu de piatra, luciu albastru si coronament circular.
-        stone.AddMesh(cylinder, Matrix4.CreateScale(1.38f, 0.42f, 1.38f) * Matrix4.CreateTranslation(0, 0.24f, -11.5f), new Color4(0.37f, 0.42f, 0.49f, 1));
-        water.AddMesh(cylinder, Matrix4.CreateScale(1.15f, 0.035f, 1.15f) * Matrix4.CreateTranslation(0, 0.48f, -11.5f), new Color4(0.10f, 0.30f, 0.48f, 1));
+        stone.AddMesh(cylinder, Matrix4.CreateScale(1.38f, 0.42f, 1.38f) * Matrix4.CreateTranslation(0, 0.20f, -11.5f), new Color4(0.37f, 0.42f, 0.49f, 1));
         polished.AddMesh(torus, Matrix4.CreateScale(1.27f, 0.85f, 1.27f) * Matrix4.CreateTranslation(0, 0.45f, -11.5f), new Color4(0.60f, 0.52f, 0.40f, 1));
         stone.AddMesh(cylinder, Matrix4.CreateScale(0.25f, 1.12f, 0.25f) * Matrix4.CreateTranslation(0, 1.0f, -11.5f), new Color4(0.53f, 0.48f, 0.42f, 1));
         stone.AddMesh(sphere, Matrix4.CreateScale(0.34f, 0.40f, 0.34f) * Matrix4.CreateTranslation(0, 1.67f, -11.5f), new Color4(0.66f, 0.58f, 0.48f, 1));
@@ -319,14 +328,14 @@ public sealed class MidnightBoulevardScene : Scene
         // Doua banci orientate spre fantana, cu sipci si picioare distincte.
         foreach (int side in new[] { -1, 1 })
         {
-            float x = side * 3.15f;
+            float x = side * 6.15f;
             float z = -11.5f;
             for (int slat = -2; slat <= 2; slat++)
-                wood.AddBox(new Vector3(x, 0.72f, z + slat * 0.18f), new Vector3(1.45f, 0.10f, 0.14f), new Color4(0.34f + 0.02f * (slat + 2), 0.19f, 0.11f, 1));
+                wood.AddBox(new Vector3(x, 0.96f, z + slat * 0.18f), new Vector3(1.45f, 0.10f, 0.14f), new Color4(0.34f + 0.02f * (slat + 2), 0.19f, 0.11f, 1));
             for (int leg = -1; leg <= 1; leg += 2)
             {
-                metal.AddBox(new Vector3(x + leg * 0.54f, 0.38f, z), new Vector3(0.11f, 0.62f, 0.65f), new Color4(0.18f, 0.22f, 0.28f, 1));
-                wood.AddBox(new Vector3(x, 1.12f, z + leg * 0.25f), new Vector3(1.42f, 0.58f, 0.09f), new Color4(0.30f, 0.17f, 0.10f, 1));
+                metal.AddBox(new Vector3(x + leg * 0.54f, 0.57f, z), new Vector3(0.11f, 0.68f, 0.65f), new Color4(0.18f, 0.22f, 0.28f, 1));
+                wood.AddBox(new Vector3(x, 1.29f, z + leg * 0.25f), new Vector3(1.42f, 0.58f, 0.09f), new Color4(0.30f, 0.17f, 0.10f, 1));
             }
         }
 
@@ -412,16 +421,15 @@ public sealed class MidnightBoulevardScene : Scene
     public override void SetFrameUniforms(UniformSet frame)
     {
         base.SetFrameUniforms(frame);
-        Vector3 moonDirection = new Vector3(0.30f, -0.18f, 0.88f).Normalized();
         frame.Set("uAmbient", new Vector3(0.075f, 0.095f, 0.15f) * _controls.Uniforms.Get<float>("uAmbientStrength"));
-        frame.Set("uMoonDir", moonDirection);
-        frame.Set("uMoonColor", new Vector3(0.42f, 0.54f, 0.78f));
+        frame.Set("uMoonDir", MoonDirection);
+        frame.Set("uMoonColor", MoonColor);
         frame.Set("uMoonStrength", _controls.Uniforms.Get<float>("uMoonStrength"));
-        frame.Set("uLampColor", new Vector3(1.0f, 0.68f, 0.36f));
+        frame.Set("uLampColor", LampColor);
         frame.Set("uWindowPower", _windowTween.Scalar);
         frame.Set("uWindowIntensity", _controls.Uniforms.Get<float>("uWindowIntensity"));
         frame.Set("uFogDensity", _controls.Uniforms.Get<float>("uFogDensity"));
-        frame.Set("uFogColor", new Vector3(0.045f, 0.065f, 0.12f));
+        frame.Set("uFogColor", FogColor);
         frame.Set("uWetness", _controls.Uniforms.Get<float>("uWetness"));
 
         for (int i = 0; i < LampCount; i++)
@@ -434,7 +442,7 @@ public sealed class MidnightBoulevardScene : Scene
 
         Vector3 spotDirection = Camera.Target - Camera.Position;
         if (spotDirection.LengthSquared > 1e-10f) spotDirection.Normalize();
-        else spotDirection = new Vector3(0.0f, -0.2f, -1.0f).Normalized();
+        else spotDirection = DefaultSpotDirection;
         frame.Set("uSpotPos", Camera.Position);
         frame.Set("uSpotDir", spotDirection);
         frame.Set("uSpotPower", _spotTween.Scalar * _controls.Uniforms.Get<float>("uSpotPower"));

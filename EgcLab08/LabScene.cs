@@ -24,6 +24,7 @@ public sealed class LabScene : Scene
 
     private static readonly string[] ShadingNames = { "comparație", "Gouraud", "Phong" };
     private static readonly (int Slices, int Stacks)[] Tessellations = { (8, 4), (16, 8), (32, 16), (64, 32) };
+    private static readonly string[] MaterialUniformNames = { "uKa", "uKd", "uKs", "uShininess" };
 
     // Același material (aceleași valori), două programe: Gouraud și Phong.
     private Material _gouraud = null!, _phong = null!;
@@ -180,9 +181,11 @@ public sealed class LabScene : Scene
     /// <summary>Parametrii se reglează pe materialul Gouraud; programul Phong primește aceleași valori.</summary>
     private void CopyMaterialValues()
     {
-        foreach (string name in new[] { "uKa", "uKd", "uKs", "uShininess" })
+        foreach (string name in MaterialUniformNames)
         {
-            _phong.Uniforms.Set(name, _gouraud.Uniforms.Get<float>(name));
+            float value = _gouraud.Uniforms.Get<float>(name);
+            if (_phong.Uniforms.Get<float>(name) != value)
+                _phong.Uniforms.Set(name, value);
         }
     }
 

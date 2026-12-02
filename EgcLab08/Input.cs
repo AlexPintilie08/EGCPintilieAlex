@@ -62,17 +62,63 @@ public sealed class Input
     // --- Interogări: cele trei stări ale unei acțiuni ---------------------------------------
 
     /// <summary>ȚINUTĂ: cel puțin o tastă / un buton al acțiunii este apăsat în acest cadru.</summary>
-    public bool IsDown(string action) =>
-        AnyKey(action, k => _keyboard!.IsKeyDown(k)) || AnyButton(action, b => _mouse!.IsButtonDown(b));
+    public bool IsDown(string action)
+    {
+        if (_keyboard != null && _keys.TryGetValue(action, out List<Keys>? keys))
+        {
+            foreach (Keys key in keys)
+            {
+                if (_keyboard.IsKeyDown(key)) return true;
+            }
+        }
+        if (_mouse != null && _buttons.TryGetValue(action, out List<MouseButton>? buttons))
+        {
+            foreach (MouseButton button in buttons)
+            {
+                if (_mouse.IsButtonDown(button)) return true;
+            }
+        }
+        return false;
+    }
 
     /// <summary>APĂSATĂ ACUM: o tastă a acțiunii era liberă în cadrul anterior și e apăsată în acesta.</summary>
-    public bool WasPressed(string action) =>
-        AnyKey(action, k => _keyboard!.IsKeyPressed(k)) || AnyButton(action, b => _mouse!.IsButtonPressed(b));
+    public bool WasPressed(string action)
+    {
+        if (_keyboard != null && _keys.TryGetValue(action, out List<Keys>? keys))
+        {
+            foreach (Keys key in keys)
+            {
+                if (_keyboard.IsKeyPressed(key)) return true;
+            }
+        }
+        if (_mouse != null && _buttons.TryGetValue(action, out List<MouseButton>? buttons))
+        {
+            foreach (MouseButton button in buttons)
+            {
+                if (_mouse.IsButtonPressed(button)) return true;
+            }
+        }
+        return false;
+    }
 
     /// <summary>ELIBERATĂ ACUM: o tastă a acțiunii era apăsată în cadrul anterior și e liberă în acesta.</summary>
     public bool WasReleased(string action)
     {
-        return AnyKey(action, k => _keyboard!.IsKeyReleased(k)) || AnyButton(action, b => _mouse!.IsButtonReleased(b));
+        if (_keyboard != null && _keys.TryGetValue(action, out List<Keys>? keys))
+        {
+            foreach (Keys key in keys)
+            {
+                if (_keyboard.IsKeyReleased(key)) return true;
+            }
+        }
+        if (_mouse != null && _buttons.TryGetValue(action, out List<MouseButton>? buttons))
+        {
+            foreach (MouseButton button in buttons)
+            {
+                if (_mouse.IsButtonReleased(button)) return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>
@@ -141,13 +187,6 @@ public sealed class Input
         _ => $"mouse {button}",
     };
 
-    // --- Funcții ajutătoare -------------------------------------------------------------------
-
-    private bool AnyKey(string action, Func<Keys, bool> test) =>
-        _keyboard != null && _keys.TryGetValue(action, out List<Keys>? keys) && keys.Any(test);
-
-    private bool AnyButton(string action, Func<MouseButton, bool> test) =>
-        _mouse != null && _buttons.TryGetValue(action, out List<MouseButton>? buttons) && buttons.Any(test);
 }
 
 /// <summary>

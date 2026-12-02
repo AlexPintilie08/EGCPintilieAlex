@@ -29,6 +29,7 @@ public static class ConsolePanel
         Console.WriteLine();
         Console.WriteLine($"=============== {title}: comenzi ===============");
         foreach (string line in common) Console.WriteLine(" " + line);
+        Console.WriteLine(" rotița mouse-ului             zoom: apropiere / depărtare");
         Console.WriteLine(" ---- scena curentă ----");
         foreach (string line in scene) Console.WriteLine(" " + line);
         Console.WriteLine("=================================================================");

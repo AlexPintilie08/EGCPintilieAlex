@@ -56,7 +56,7 @@ La pornire se deschide scena laboratorului. Apasă `Tab` pentru „Midnight Boul
 
 ## Scena Midnight Boulevard
 
-`Teme/MidnightBoulevardScene.cs` construiește strada, trotuarele, clădirile cu acoperișuri și ferestre, patru felinare cu geometrie proprie, mobilierul, vegetația și fântâna centrală. Mesh-urile statice sunt grupate după material pentru a evita obiecte GPU per piesă repetată. Suprafața folosește materiale distincte pentru asfalt umed, piatră, tencuială, acoperiș, metal vopsit și bronz lustruit, lemn, apă și sticlă emisivă.
+`Teme/MidnightBoulevardScene.cs` construiește strada, trotuarele, clădirile cu acoperișuri și ferestre, patru felinare cu geometrie proprie, mobilierul, vegetația și fântâna centrală. Mesh-urile statice sunt grupate după material pentru a evita obiecte GPU per piesă repetată. Discul apei rămâne un obiect separat cu scalare neuniformă, astfel matricea normalelor este folosită explicit și în scena temei. Suprafața folosește materiale distincte pentru asfalt umed, piatră, tencuială, acoperiș, metal vopsit și bronz lustruit, lemn, apă și sticlă emisivă.
 
 Shader-ul `night.frag` combină ambientul albastru, luna direcțională, patru lumini punctiforme cu atenuare și spot-ul camerei cu con neted. Becurile și ferestrele au emisie separată. Felinarele, ferestrele și spot-ul folosesc Tween și timpul de joc; pâlpâirea fiecărui felinar are fază și frecvență proprii. `sky.frag` desenează procedural gradientul nocturn, luna, haloul și stelele. Culorile liniare sunt mapate moderat și codate sRGB în shader.
 

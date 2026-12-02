@@ -17,14 +17,21 @@ public sealed class UniformSet
 
     // Câte o metodă Set pentru fiecare tip acceptat: o valoare de alt tip (de exemplu double)
     // este o eroare de COMPILARE, nu o uniformă care "nu merge".
-    public void Set(string name, float value) => _values[name] = value;
-    public void Set(string name, int value) => _values[name] = value;
-    public void Set(string name, bool value) => _values[name] = value;
-    public void Set(string name, Vector2 value) => _values[name] = value;
-    public void Set(string name, Vector3 value) => _values[name] = value;
-    public void Set(string name, Color4 value) => _values[name] = value;
-    public void Set(string name, Matrix4 value) => _values[name] = value;
-    public void Set(string name, Matrix3 value) => _values[name] = value;
+    public void Set(string name, float value) => SetIfChanged(name, value);
+    public void Set(string name, int value) => SetIfChanged(name, value);
+    public void Set(string name, bool value) => SetIfChanged(name, value);
+    public void Set(string name, Vector2 value) => SetIfChanged(name, value);
+    public void Set(string name, Vector3 value) => SetIfChanged(name, value);
+    public void Set(string name, Color4 value) => SetIfChanged(name, value);
+    public void Set(string name, Matrix4 value) => SetIfChanged(name, value);
+    public void Set(string name, Matrix3 value) => SetIfChanged(name, value);
+
+    private void SetIfChanged<T>(string name, T value) where T : notnull
+    {
+        if (_values.TryGetValue(name, out object? current) && current is T previous &&
+            EqualityComparer<T>.Default.Equals(previous, value)) return;
+        _values[name] = value;
+    }
 
     /// <summary>Valoarea reținută pentru <paramref name="name"/> (default dacă lipsește sau are alt tip).</summary>
     public T Get<T>(string name) => _values.TryGetValue(name, out object? v) && v is T t ? t : default!;

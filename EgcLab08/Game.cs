@@ -145,7 +145,6 @@ public class Game : GameWindow
     {
         base.OnUpdateFrame(args);
 
-        _clock.Tick(args.Time);
         _input.Update(KeyboardState, MouseState);
 
         if (_input.WasPressed(Actions.Quit))
@@ -153,6 +152,12 @@ public class Game : GameWindow
             Close();
             return;
         }
+        if (_input.WasPressed(Actions.Pause))
+        {
+            _clock.Paused = !_clock.Paused;
+            ConsolePanel.PrintMessage(_clock.Paused ? "pauză" : "continuare");
+        }
+        _clock.Tick(args.Time);
         HandleCommonActions();
 
         // Shaderele salvate între timp se reîncarcă singure (timp real: și în pauză).
@@ -169,11 +174,6 @@ public class Game : GameWindow
         if (_input.WasPressed(Actions.Help)) PrintHelp();
         if (_input.WasPressed(Actions.Info)) PrintInfo();
 
-        if (_input.WasPressed(Actions.Pause))
-        {
-            _clock.Paused = !_clock.Paused;
-            ConsolePanel.PrintMessage(_clock.Paused ? "pauză" : "continuare");
-        }
         if (_input.WasPressed(Actions.Slower)) _clock.ChangeScale(0.5f);
         if (_input.WasPressed(Actions.Faster)) _clock.ChangeScale(2.0f);
         if (_input.WasPressed(Actions.NormalSpeed)) _clock.ResetScale();
