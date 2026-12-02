@@ -69,11 +69,12 @@ public class Game : GameWindow
 
         _screenQuad = Shapes.Quad(2.0f, 2.0f);
         _background = _shaders.Get("background.vert", "background.frag");
+        _background.RequireUniforms("uResolution");
 
         BindCommonActions();
 
         _scenes.Add(new LabScene());
-        // TEMA: adăugați aici scena (sau scenele) temei; Tab trece de la o scenă la alta.
+        _scenes.Add(new MidnightBoulevardScene());
 
         foreach (Scene scene in _scenes)
         {
@@ -116,7 +117,7 @@ public class Game : GameWindow
 
     private static readonly string[] CommonActions =
     {
-        Actions.CameraRotate, Actions.CameraReset, Actions.ShowNormals, Actions.LightOrbit, Actions.Blinn, Actions.Attenuation,
+        Actions.CameraRotate, Actions.CameraReset, Actions.ShowNormals, Actions.Blinn,
         Actions.ReloadShaders,
         Actions.ParamPrevious, Actions.ParamNext, Actions.ParamDecrease, Actions.ParamIncrease, Actions.Fine, Actions.ParamReset,
         Actions.Pause, Actions.Slower, Actions.Faster, Actions.NormalSpeed,
@@ -185,7 +186,7 @@ public class Game : GameWindow
             _showNormals = !_showNormals;
             ActiveScene.ShowNormals = _showNormals;
         }
-        if (_input.WasPressed(Actions.LightOrbit))
+        if (_input.WasPressed(Actions.LightOrbit) && ActiveScene is LabScene)
         {
             ActiveScene.Light.Orbiting = !ActiveScene.Light.Orbiting;
             ConsolePanel.PrintMessage($"rotirea luminii: {(ActiveScene.Light.Orbiting ? "pornită" : "oprită")}");
@@ -195,7 +196,7 @@ public class Game : GameWindow
             _blinn = !_blinn;
             ConsolePanel.PrintMessage($"uBlinn = {_blinn}: {(_blinn ? "Blinn-Phong" : "Phong")}");
         }
-        if (_input.WasPressed(Actions.Attenuation))
+        if (_input.WasPressed(Actions.Attenuation) && ActiveScene is LabScene)
         {
             _attenuation = !_attenuation;
             ConsolePanel.PrintMessage($"atenuarea cu distanța: {(_attenuation ? "pornită" : "oprită")}");
@@ -219,14 +220,8 @@ public class Game : GameWindow
         _frames++;
 
         // Uniformele cadrului: aceleași pentru toate obiectele (și pentru toate programele).
-        _frame.Set("uView", _camera.ViewMatrix);
-        _frame.Set("uProjection", _camera.ProjectionMatrix);
-        _frame.Set("uTime", (float)_clock.TotalTime);           // timpul de JOC: se oprește în pauză
+        _frame.Clear();
         _frame.Set("uResolution", new Vector2(ClientSize.X, ClientSize.Y));
-        _frame.Set("uViewPos", _camera.Position);               // NOU: poziția privitorului (lumina speculară)
-        _frame.Set("uBlinn", _blinn);
-        ActiveScene.SetFrameUniforms(_frame);                   // NOU: lumina (sau luminile) scenei
-        if (!_attenuation) _frame.Set("uAttenuation", new Vector3(1.0f, 0.0f, 0.0f));
 
         GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
 
@@ -237,6 +232,15 @@ public class Game : GameWindow
         _frame.Apply(_background);
         _screenQuad.Draw();
         GL.Enable(EnableCap.DepthTest);
+
+        _frame.Set("uView", _camera.ViewMatrix);
+        _frame.Set("uProjection", _camera.ProjectionMatrix);
+        _frame.Set("uTime", (float)_clock.TotalTime);           // timpul de JOC: se oprește în pauză
+        _frame.Set("uViewPos", _camera.Position);               // NOU: poziția privitorului (lumina speculară)
+        _frame.Set("uBlinn", _blinn);
+        ActiveScene.SetFrameUniforms(_frame);                   // NOU: lumina (sau luminile) scenei
+        if (!_attenuation && ActiveScene is LabScene)
+            _frame.Set("uAttenuation", new Vector3(1.0f, 0.0f, 0.0f));
 
         // 2. Scena.
         GL.PolygonMode(TriangleFace.FrontAndBack, _wireframe ? PolygonMode.Line : PolygonMode.Fill);
@@ -295,7 +299,8 @@ public class Game : GameWindow
             $"Cadre/secundă  : {_lastFrames}   VSync: {(VSync == VSyncMode.On ? "pornit" : "oprit")}",
             $"Shadere        : {_shaders.All.Count()} programe, din {_shaders.Folder}",
             $"Camera         : poziția ({_camera.Position.X:0.0}, {_camera.Position.Y:0.0}, {_camera.Position.Z:0.0}), distanța {_camera.Distance:0.0}",
-            $"Iluminare      : {(_blinn ? "Blinn-Phong" : "Phong")}, atenuare {(_attenuation ? "pornită" : "oprită")}",
+            $"Iluminare      : {(_blinn ? "Blinn-Phong" : "Phong")}, atenuare " +
+            (ActiveScene is LabScene ? (_attenuation ? "pornită" : "oprită") : "activă pentru felinare și spot"),
         };
         lines.AddRange(ActiveScene.Describe());
         foreach (Material m in ActiveScene.Materials)

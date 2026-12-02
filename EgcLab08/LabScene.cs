@@ -41,7 +41,8 @@ public sealed class LabScene : Scene
 
     public override string Name => "laborator";
 
-    public override IEnumerable<string> ActionNames => new[] { NextShading, NextTessellation, ToggleFaceted };
+    public override IEnumerable<string> ActionNames => new[]
+        { NextShading, NextTessellation, ToggleFaceted, Actions.LightOrbit, Actions.Attenuation };
 
     public override string Status
     {
@@ -67,7 +68,12 @@ public sealed class LabScene : Scene
             .Param("uKd", 0.0f, 1.5f, 0.85f)
             .Param("uKs", 0.0f, 1.5f, 0.6f)
             .Param("uShininess", 1.0f, 256.0f, 32.0f);
+        _gouraud.Shader.RequireUniforms("uModel", "uView", "uProjection", "uNormalMatrix", "uTint",
+            "uLightPos", "uLightColor", "uViewPos", "uKa", "uKd", "uKs", "uShininess");
         _phong = AddMaterial("phong", "phong.vert", "phong.frag");
+        _phong.Shader.RequireUniforms("uModel", "uView", "uProjection", "uNormalMatrix", "uTint",
+            "uLightPos", "uLightColor", "uViewPos", "uAttenuation", "uBlinn",
+            "uKa", "uKd", "uKs", "uShininess");
         CopyMaterialValues();
 
         // --- Formele ---------------------------------------------------------------------------

@@ -33,6 +33,8 @@ public sealed class Shader : IDisposable
     // Uniformele cerute de C# care nu există în program (afișate o singură dată, vezi ReportMissing).
     private readonly HashSet<string> _missing = new();
     private readonly HashSet<string> _reported = new();
+    private readonly HashSet<string> _optionalUniforms = new();
+    private readonly HashSet<string> _requiredUniforms = new();
 
     // Uniformele "comune", trimise tuturor programelor; nu e o greșeală dacă un shader nu le folosește.
     private static readonly HashSet<string> Optional = new()
@@ -101,6 +103,18 @@ public sealed class Shader : IDisposable
     /// <summary>Activează programul: apelurile de desenare următoare îl vor folosi.</summary>
     public void Use() => GL.UseProgram(Handle);
 
+    /// <summary>Marchează uniforme de cadru ca opționale doar pentru acest program shader.</summary>
+    public void AllowOptionalUniforms(IEnumerable<string> names)
+    {
+        foreach (string name in names) _optionalUniforms.Add(name);
+    }
+
+    /// <summary>Uniforme pe care acest program trebuie să le folosească; un nume absent devine eroare raportată.</summary>
+    public void RequireUniforms(params string[] names)
+    {
+        foreach (string name in names) _requiredUniforms.Add(name);
+    }
+
     // --- Uniforme -----------------------------------------------------------
     // Atenție: GL.Uniform* se aplică programului ACTIV (cel setat cu Use()).
     // Tipul din C# trebuie să corespundă tipului din GLSL (tabelul din secțiunea 3.2).
@@ -132,7 +146,7 @@ public sealed class Shader : IDisposable
         {
             location = GL.GetUniformLocation(Handle, name);
             _uniformLocations[name] = location;
-            if (location < 0 && !Optional.Contains(name) && !IsFallback)
+            if (location < 0 && (_requiredUniforms.Contains(name) || (!Optional.Contains(name) && !_optionalUniforms.Contains(name))) && !IsFallback)
             {
                 _missing.Add(name);
             }

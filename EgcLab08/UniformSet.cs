@@ -31,6 +31,8 @@ public sealed class UniformSet
 
     public bool Contains(string name) => _values.ContainsKey(name);
 
+    public void Clear() => _values.Clear();
+
     /// <summary>Numele și valorile, pentru afișare (tasta I).</summary>
     public IEnumerable<KeyValuePair<string, object>> Values => _values;
 
