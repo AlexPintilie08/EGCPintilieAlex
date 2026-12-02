@@ -19,6 +19,9 @@ public sealed class SceneObject
     public bool Visible = true;
     public bool ShowNormals = true;      // NOU: normalele lui apar la tasta V
 
+    internal Matrix4 DrawModelMatrix;
+    internal Matrix3 DrawNormalMatrix;
+
     /// <summary>NOU: materialul (null = shaderul de bază al scenei).</summary>
     public Material? Material { get; set; }
 

@@ -134,25 +134,47 @@ public sealed class Mesh : IDisposable
     public void ComputeNormals()
     {
         if (Primitive != PrimitiveType.Triangles) return;
-
-        // TODO 8.5: calculul normalelor din triunghiuri
-        //   1. un tablou normals cu VertexCount vectori, inițial (0, 0, 0);
-        //   2. pentru fiecare triunghi (indicii Indices[t], Indices[t + 1], Indices[t + 2], cu t din 3 în 3):
-        //      pozițiile pa, pb, pc (GetPosition), normala feței Vector3.Cross(pb - pa, pc - pa),
-        //      adunată la normals[a], normals[b] și normals[c];
-        //   3. pentru fiecare vârf: SetNormal(v, normals[v] / lungimea lui) (atenție la lungimea 0).
-        //   Până atunci, toate normalele sunt "în sus":
-        for (int v = 0; v < VertexCount; v++) SetNormal(v, Vector3.UnitY);
-        if (!_warned)
-        {
-            _warned = true;
-            ConsolePanel.PrintMessage("Mesh.ComputeNormals: toate normalele sunt (0, 1, 0) – TODO 8.5");
-        }
-
+        Vector3[] positions = new Vector3[VertexCount];
+        for (int v = 0; v < VertexCount; v++) positions[v] = GetPosition(v);
+        Vector3[] normals = CalculateVertexNormals(positions, Indices);
+        for (int v = 0; v < VertexCount; v++) SetNormal(v, normals[v]);
         UpdateVertices();
     }
 
-    private static bool _warned;
+    public static Vector3[] CalculateVertexNormals(IReadOnlyList<Vector3> positions, IReadOnlyList<uint> indices)
+    {
+        if (indices.Count % 3 != 0)
+            throw new ArgumentException("Indicele pentru triunghiuri trebuie să fie grupate câte trei.", nameof(indices));
+
+        Vector3[] normals = new Vector3[positions.Count];
+        for (int i = 0; i < indices.Count; i += 3)
+        {
+            uint ia = indices[i], ib = indices[i + 1], ic = indices[i + 2];
+            if (ia >= positions.Count || ib >= positions.Count || ic >= positions.Count)
+                throw new ArgumentOutOfRangeException(nameof(indices), "Un indice depășește numărul de vârfuri.");
+
+            Vector3 a = positions[(int)ia], b = positions[(int)ib], c = positions[(int)ic];
+            Vector3 face = Vector3.Cross(b - a, c - a);
+            float area2 = face.Length;
+            if (!IsFinite(face) || !float.IsFinite(area2) || area2 <= 1e-12f) continue;
+
+            normals[(int)ia] += face;
+            normals[(int)ib] += face;
+            normals[(int)ic] += face;
+        }
+
+        for (int i = 0; i < normals.Length; i++)
+        {
+            float length = normals[i].Length;
+            normals[i] = IsFinite(normals[i]) && float.IsFinite(length) && length > 1e-12f
+                ? normals[i] / length
+                : Vector3.UnitY;
+        }
+        return normals;
+    }
+
+    private static bool IsFinite(Vector3 v) =>
+        float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
 
     /// <summary>Copiază din nou tabloul Vertices (RAM) în VBO (memoria GPU).</summary>
     public void UpdateVertices()

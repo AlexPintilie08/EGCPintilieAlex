@@ -34,6 +34,9 @@ public abstract class Scene : IDisposable
     /// <summary>Toate programele shader ale aplicației (shaderele se cer de aici, cu Shaders.Get).</summary>
     protected ShaderLibrary Shaders { get; private set; } = null!;
 
+    /// <summary>Uniforme de cadru specifice altor scene care nu sunt folosite de shaderul normalelor.</summary>
+    protected void AllowOptionalNormalFrameUniforms(IEnumerable<string> names) => _normalsShader.AllowOptionalUniforms(names);
+
     /// <summary>Materialul obiectelor fără material propriu: basic.vert + basic.frag (culoare × Tint, fără lumină).</summary>
     protected Material Basic { get; private set; } = null!;
 
@@ -57,7 +60,9 @@ public abstract class Scene : IDisposable
         Shaders = shaders;
         Camera = camera;
         Basic = new Material("bază", shaders.Get("basic.vert", "basic.frag"));
+        Basic.Shader.RequireUniforms("uModel", "uView", "uProjection", "uTint");
         _normalsShader = shaders.Get("normals.vert", "normals.frag");
+        _normalsShader.RequireUniforms("uModel", "uView", "uProjection", "uNormalMatrix", "uNormalLength");
         Load(input);
     }
 
@@ -101,8 +106,9 @@ public abstract class Scene : IDisposable
     public void Draw(UniformSet frame)
     {
         Shader? active = null;
-        foreach (bool transparentPass in new[] { false, true })
+        for (int pass = 0; pass < 2; pass++)
         {
+            bool transparentPass = pass == 1;
             if (transparentPass)
             {
                 // Transparența: culoarea nouă se amestecă cu cea din spate (alfa), iar obiectele
@@ -126,8 +132,11 @@ public abstract class Scene : IDisposable
                 }
                 material.Uniforms.Apply(active);
                 Matrix4 model = obj.WorldMatrix;
+                Matrix3 normalMatrix = NormalMatrix(model);
+                obj.DrawModelMatrix = model;
+                obj.DrawNormalMatrix = normalMatrix;
                 active.SetMatrix4("uModel", model);
-                active.SetMatrix3("uNormalMatrix", NormalMatrix(model));
+                active.SetMatrix3("uNormalMatrix", normalMatrix);
                 active.SetColor("uTint", obj.Tint);
                 obj.Mesh.Draw();
             }
@@ -145,11 +154,34 @@ public abstract class Scene : IDisposable
     /// </summary>
     public static Matrix3 NormalMatrix(Matrix4 model)
     {
-        // TODO 8.2: matricea normalelor = transpusa inversei părții 3 × 3 a matricei model
-        //   (Matrix3.Invert, Matrix3.Transpose). Până atunci folosim partea 3 × 3 a matricei model:
-        //   corect pentru rotații și scalări uniforme, GREȘIT pentru scalări neuniforme.
-        return new Matrix3(model);
+        Matrix3 linear = new(model);
+        float scale = MaxAbs(linear);
+        float determinant = linear.Determinant;
+        float threshold = MathF.Max(1e-24f, scale * scale * scale * 1e-7f);
+
+        // O transformare singulară nu are o normală matematică unică; păstrăm un rezultat finit.
+        if (!float.IsFinite(determinant) || scale < 1e-12f || MathF.Abs(determinant) <= threshold)
+            return Matrix3.Identity;
+
+        try
+        {
+            Matrix3 result = Matrix3.Transpose(Matrix3.Invert(linear));
+            return IsFinite(result) && MaxAbs(result) < 1e8f ? result : Matrix3.Identity;
+        }
+        catch (InvalidOperationException)
+        {
+            return Matrix3.Identity;
+        }
     }
+
+    private static float MaxAbs(Matrix3 m) => MathF.Max(
+        MathF.Max(MathF.Max(MathF.Abs(m.M11), MathF.Abs(m.M12)), MathF.Max(MathF.Abs(m.M13), MathF.Abs(m.M21))),
+        MathF.Max(MathF.Max(MathF.Abs(m.M22), MathF.Abs(m.M23)), MathF.Max(MathF.Abs(m.M31), MathF.Max(MathF.Abs(m.M32), MathF.Abs(m.M33)))));
+
+    private static bool IsFinite(Matrix3 m) =>
+        float.IsFinite(m.M11) && float.IsFinite(m.M12) && float.IsFinite(m.M13) &&
+        float.IsFinite(m.M21) && float.IsFinite(m.M22) && float.IsFinite(m.M23) &&
+        float.IsFinite(m.M31) && float.IsFinite(m.M32) && float.IsFinite(m.M33);
 
     /// <summary>Desenează normalele obiectelor luminate, ca segmente galbene (tasta V).</summary>
     private void DrawNormals(UniformSet frame)
@@ -168,9 +200,8 @@ public abstract class Scene : IDisposable
                 entry = (obj.Mesh.Version, Shapes.NormalLines(obj.Mesh));
                 _normalLines[obj.Mesh] = entry;
             }
-            Matrix4 model = obj.WorldMatrix;
-            _normalsShader.SetMatrix4("uModel", model);
-            _normalsShader.SetMatrix3("uNormalMatrix", NormalMatrix(model));
+            _normalsShader.SetMatrix4("uModel", obj.DrawModelMatrix);
+            _normalsShader.SetMatrix3("uNormalMatrix", obj.DrawNormalMatrix);
             entry.Lines.Draw();
         }
     }
